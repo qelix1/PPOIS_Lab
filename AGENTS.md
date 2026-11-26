@@ -1,282 +1,286 @@
-# AGENTS.md — Lab 3: «Информационная система студентов»
+# AGENTS.md — Lab 4: «Обобщённое программирование: сортировка и контейнеры»
 
 ## 1. Task
 
-Implement Lab 3 in `Lab_3/StudentInfo/` as a C++17 object model for **«Информационная система студентов»**. Read the assignment in `Lab_3/lab3 (1).md`.
+Implement both mandatory parts of `Lab_4/lab4 (1).md` as one C++17 project in `Lab_4/SortingGraph/`. Variant 7 applies to both parts:
+
+- **Part 1 (sorting):** generic **Shell sort** and **LSD Radix sort**;
+- **Part 2 (container):** generic **undirected graph** built on **ordered edge lists**.
 
 Hard requirements from the assignment:
 
-- at least 50 classes;
-- at least 150 fields in total;
-- at least 100 meaningful domain behaviors (not getters/setters);
-- at least 30 associations (a class used as another class's field or method parameter);
-- at least 12 custom exception classes;
-- `Lab_3/README.md` documents every class, its field count, behavior count, associations, and all exceptions.
+- both sorting functions must sort C arrays and `std::vector` of any element type, built-in or custom; a custom class is sorted for demonstration;
+- the graph container has one type parameter, public type aliases, a default constructor, a copy constructor, a destructor, `empty`, `clear`, copy assignment, all six comparisons, element access/add/remove operations, bidirectional iterators for vertices, edges, a vertex's incident edges, and a vertex's adjacent vertices — each in forward, reverse, and const forms — removal by iterator, a text representation built with `operator<<` and `std::for_each`, and exceptions on errors;
+- unit tests with **more than 90%** line coverage of the library;
+- a Russian console menu demonstrates the sorting functions and the container.
 
-This specification defines **54 domain classes + 16 exception classes = 70 classes**, **399 fields**, and **383 behaviors**. Implement the inventory below without renaming classes, fields, or methods. If a helper is needed, add it privately; do not replace the public model.
+## 2. Conventions
 
-## 2. Conventions copied from Lab 2
+- C++17, CMake >= 3.14, namespace `sortgraph`.
+- Header guards `SORTGRAPH_<HEADER>_H`.
+- Russian Doxygen comments on classes and public APIs; Russian Catch2 test names, sections, and menu text.
+- Sorting and graph templates live in headers because the repository has no template implementation convention: `include/sortgraph/Sorting.h`, `include/sortgraph/Graph.h`. Only the non-template `Book` has a `.cpp`; `src/Book.cpp` also guarantees a non-empty `sortgraph_lib`.
+- No external runtime dependencies. Standard library only.
+- Use standard exceptions — `std::out_of_range` and `std::invalid_argument` — with the exact messages in section 7. Do not add an exception hierarchy.
 
-Use `Lab_2/AutoService` on branch `Lab_2` as the style reference. On the `Lab_3` branch its files are not checked out; inspect them with, for example:
+## 3. Skeleton and build
 
-```bash
-git show Lab_2:Lab_2/AutoService/CMakeLists.txt
-git show Lab_2:Lab_2/AutoService/include/autoservice/core/Client.h
-git show Lab_2:Lab_2/AutoService/src/core/Client.cpp
-git show Lab_2:Lab_2/AutoService/tests/test_core.cpp
-```
-
-Rules:
-
-- C++17, CMake >= 3.14, namespace `studentis`.
-- One header per class: `include/studentis/<module>/<Class>.h`.
-- One implementation file per class: `src/<module>/<Class>.cpp`.
-- Header guards: `STUDENTIS_<MODULE>_<CLASS>_H`.
-- Doxygen comments in Russian for classes and public behaviors, matching Lab 2 tone.
-- Getters/setters are inline in headers and do **not** count as behaviors.
-- Associations are non-owning raw pointers (`Class*`) and `std::vector<Class*>`; forward-declare in headers, include the full header in `.cpp`. Never delete pointed-to objects.
-- IDs, names, statuses, and dates are `std::string`. Dates are ISO `YYYY-MM-DD`; date-times are `YYYY-MM-DD HH:MM`.
-- Money, averages, percentages, and rates are `double`; counts, hours, scores, years, and capacities are `int`; flags are `bool`.
-- Use `std::move` for string constructor parameters where appropriate. No external runtime dependencies.
-- Validate at public behavior boundaries and throw the mapped domain exception. Return `bool` only where the contract below says the outcome is a normal query/registration result.
-- After completing the implementation and passing all acceptance checks, commit the intended changes with a clear commit message; do not push unless explicitly requested.
-- Reuse the Lab 2 date helper as `include/studentis/core/DateUtils.h`, changing only the include guard and namespace to `studentis`:
-
-```bash
-mkdir -p Lab_3/StudentInfo/include/studentis/core
-git show Lab_2:Lab_2/AutoService/include/autoservice/core/DateUtils.h > Lab_3/StudentInfo/include/studentis/core/DateUtils.h
-# Then rename AUTOSERVICE_* guard to STUDENTIS_CORE_DATE_UTILS_H and namespace autoservice to studentis.
-```
-
-## 3. Project skeleton and build
-
-Create:
+Required tree:
 
 ```text
-Lab_3/StudentInfo/
+Lab_4/SortingGraph/
 ├── CMakeLists.txt
 ├── Doxyfile
 ├── cmake/run_coverage.cmake
-├── include/studentis/
-│   ├── core/
-│   ├── academic/
-│   ├── assessment/
-│   ├── finance/
-│   ├── documents/
-│   ├── services/
-│   └── exceptions/
+├── include/sortgraph/
+│   ├── Sorting.h
+│   ├── Graph.h
+│   └── Book.h
 ├── src/
-│   ├── core/
-│   ├── academic/
-│   ├── assessment/
-│   ├── finance/
-│   ├── documents/
-│   ├── services/
+│   ├── Book.cpp
 │   └── main.cpp
 └── tests/
-    ├── test_core.cpp
-    ├── test_academic.cpp
-    ├── test_assessment.cpp
-    ├── test_finance.cpp
-    ├── test_documents.cpp
-    └── test_services.cpp
+    ├── test_sorting.cpp
+    └── test_graph.cpp
 ```
 
-`CMakeLists.txt` must mirror Lab 2 with these exact substitutions:
+`CMakeLists.txt` mirrors `Lab_3/StudentInfo/CMakeLists.txt`:
 
-- `project(student_info CXX)`;
-- library `studentinfo_lib` from `file(GLOB_RECURSE STUDENTINFO_SOURCES CONFIGURE_DEPENDS src/*.cpp)` with `src/main.cpp` removed;
-- executable `studentinfo_app` from `src/main.cpp`, linked to `studentinfo_lib`;
-- public include directory `include`;
-- option `ENABLE_COVERAGE` default `OFF`, using PUBLIC `--coverage -O0 -g` compile/link flags on `studentinfo_lib` when enabled;
-- Catch2 via `FetchContent`, GIT_TAG `v3.5.2`;
-- `studentinfo_tests` from all six `tests/test_*.cpp` files, linked to `Catch2::Catch2WithMain studentinfo_lib`;
-- `add_test(NAME studentinfo_tests COMMAND studentinfo_tests)`;
-- `install(TARGETS studentinfo_app DESTINATION bin)`;
-- optional `coverage` target calling `cmake/run_coverage.cmake`, same variable contract as Lab 2 (`LCOV`, `GENHTML`, `TESTS`, `BUILD_DIR`, `SRC_DIR`).
+- `cmake_minimum_required(VERSION 3.14)`, `project(sorting_graph CXX)`;
+- C++17 required, `CMAKE_EXPORT_COMPILE_COMMANDS=ON`, and the same `file(CREATE_LINK ... compile_commands.json ... SYMBOLIC)` block;
+- `file(GLOB_RECURSE SORTGRAPH_SOURCES CONFIGURE_DEPENDS src/*.cpp)` with `src/main.cpp` removed;
+- `add_library(sortgraph_lib ...)` (static by default), public include directory `include`;
+- `add_executable(sortgraph_app src/main.cpp)` linked to `sortgraph_lib`;
+- option `ENABLE_COVERAGE` default `OFF`; when enabled, PUBLIC `--coverage -O0 -g` compile options and PUBLIC `--coverage` link options on `sortgraph_lib`;
+- Catch2 via `FetchContent` with `GIT_TAG v3.5.2`;
+- `sortgraph_tests` built from `tests/test_sorting.cpp` and `tests/test_graph.cpp`, linked to `Catch2::Catch2WithMain sortgraph_lib`;
+- `add_test(NAME sortgraph_tests COMMAND sortgraph_tests)`;
+- `install(TARGETS sortgraph_app DESTINATION bin)`;
+- when coverage is enabled and `find_program` locates both `lcov` and `genhtml`, define a `coverage` custom target that depends on `sortgraph_tests` and invokes `cmake -P cmake/run_coverage.cmake` with `-DLCOV=${LCOV_EXECUTABLE}`, `-DGENHTML=${GENHTML_EXECUTABLE}`, `-DTESTS=$<TARGET_FILE:sortgraph_tests>`, `-DBUILD_DIR=${CMAKE_BINARY_DIR}`, `-DSRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}`. If either tool is absent, print the same status message as Lab 3 and omit only the custom target.
 
-`cmake/run_coverage.cmake` must: delete old `*.gcda`, run `${TESTS}`, capture with `lcov`, extract every `${SRC_DIR}/src/*.cpp` **except `src/main.cpp`**, print the summary, and generate `build/coverage_report/index.html`. Do not copy Lab 2's stale hard-coded `PostMachine.cpp`/`Tape.cpp` extraction list.
+`cmake/run_coverage.cmake`: copy `Lab_3/StudentInfo/cmake/run_coverage.cmake`, preserving stale-`*.gcda` deletion, test execution, `lcov --capture`, extraction, summary, and `genhtml`. Change only the project wording and the extraction glob so templates are measured:
 
-`Doxyfile`: copy Lab 2's Doxyfile, set `PROJECT_NAME = "PPOIS Lab 3 - Student Information System"`, keep `INPUT = include src`, `RECURSIVE = YES`, `EXTRACT_ALL = YES`, `GENERATE_LATEX = NO`, `OUTPUT_DIRECTORY = doc`.
+```cmake
+file(GLOB_RECURSE LIB_SOURCES
+     "${SRC_DIR}/src/*.cpp"
+     "${SRC_DIR}/include/*.h")
+list(REMOVE_ITEM LIB_SOURCES "${SRC_DIR}/src/main.cpp")
+```
 
-## 4. Implementation order
+`Doxyfile`: copy `Lab_3/StudentInfo/Doxyfile` and change only:
 
-Build and test after each numbered step; do not write all files before the first compile.
+- `PROJECT_NAME = "PPOIS Lab 4 - Sorting and Graph"`;
+- `OUTPUT_DIRECTORY = Lab_4/SortingGraph/doc`;
+- `INPUT = Lab_4/SortingGraph/include Lab_4/SortingGraph/src`.
 
-1. Skeleton, CMake, `DateUtils`, and all 16 exception headers.
-2. `core` classes and `tests/test_core.cpp`.
-3. `academic` classes and `tests/test_academic.cpp`.
-4. `assessment` classes and `tests/test_assessment.cpp`.
-5. `finance` classes and `tests/test_finance.cpp`.
-6. `documents` classes and `tests/test_documents.cpp`.
-7. `services` classes and `tests/test_services.cpp`.
-8. `src/main.cpp` demo, Doxygen, coverage.
-9. `Lab_3/README.md` with the final class tables and measured totals.
+Keep `EXTRACT_ALL = YES`, `RECURSIVE = YES`, `HTML_OUTPUT = html`, `GENERATE_LATEX = NO`. Do not modify `.github/workflows/ci.yml`, `.gitignore`, root `README.md`, or any Lab 1/2/3 source.
 
-Notation in the inventory: `Class*` is a non-owning pointer field; `Class[]` is `std::vector<Class*>`; a leading number is the field or behavior count. Inherited fields are not repeated in `Student`/`Teacher`.
+## 4. Sorting contract
 
-## 5. Domain inventory — core (12 classes, 87 fields, 96 behaviors)
+`include/sortgraph/Sorting.h` provides exactly these public APIs and no duplicate sorting abstraction:
 
-|Class|Fields|Behaviors|Associations|
-|---|---|---|---|
-|University|6: name_, rector_ Teacher*, foundedYear_, faculties_ Faculty[], students_ Student[], currentYear_ AcademicYear*|8: addFaculty, findFaculty, enrollStudent, expelStudent, totalStudents, findGroup, setCurrentYear, summary|Teacher, Faculty, Student, AcademicYear, StudentGroup|
-|Person|9: id_, lastName_, firstName_, middleName_, birthDate_, gender_, phone_, email_, address_|7: fullName, shortName, ageOn, isAdultOn, updateContacts, matchesName, changeAddress|—|
-|Student : Person|9 own: studentId_, group_ StudentGroup*, enrolledAt_, status_, educationForm_, funding_, courseNumber_, grades_ Grade[], notes_|13: assignGroup, transferTo, expel, restore, advanceCourse, isActive, isBudget, recordGrade, gradesForDiscipline, averageGrade, hasAcademicDebt, canTakeExam, requestAcademicLeave|StudentGroup, Grade, Exam, AcademicLeave|
-|Teacher : Person|8 own: teacherId_, department_ Department*, position_, academicDegree_, academicTitle_, hiredAt_, baseWorkloadHours_, disciplines_ Discipline[]|9: assignDiscipline, removeDiscipline, canTeach, plannedWorkload, isProfessor, yearsOfService, superviseThesis, markGrade, workloadPercent|Department, Discipline, Thesis, Grade|
-|StudentGroup|8: code_, specialty_ Specialty*, admissionYear_, courseNumber_, curator_ Teacher*, maxSize_, students_ Student[], status_|10: addStudent, removeStudent, findStudent, activeCount, isFull, averageScore, studentsWithDebts, advanceCourse, assignCurator, availableSeats|Specialty, Teacher, Student|
-|Faculty|7: id_, name_, shortName_, dean_ Teacher*, phone_, building_, departments_ Department[]|7: addDepartment, findDepartment, allSpecialties, appointDean, studentCount, teacherCount, rename|Teacher, Department, Specialty, Student|
-|Department|7: id_, name_, faculty_ Faculty*, head_ Teacher*, phone_, teachers_ Teacher[], disciplines_ Discipline[]|7: addTeacher, removeTeacher, assignDiscipline, findDiscipline, teachersWithDegree, totalPlannedWorkload, appointHead|Faculty, Teacher, Discipline|
-|Specialty|7: code_, name_, faculty_ Faculty*, qualification_, studyYears_, tuitionFee_, budgetSeats_|7: isLongProgram, annualFee, hasBudgetSeats, durationMonths, matchesCode, createCurriculum, rename|Faculty, Curriculum|
-|Curriculum|6: id_, specialty_ Specialty*, admissionYear_, approvedAt_, totalCredits_, entries_ StudyPlanEntry[]|8: addEntry, removeEntry, creditsForSemester, requiredDisciplines, electiveDisciplines, findEntry, validate, recalcCredits|Specialty, StudyPlanEntry, Discipline|
-|StudyPlanEntry|8: discipline_ Discipline*, semesterNumber_, credits_, lectureHours_, practiceHours_, labHours_, controlForm_, mandatory_|7: totalHours, isExam, isCredit, isElective, matchesSemester, validateHours, changeControlForm|Discipline|
-|AcademicYear|5: name_, startDate_, endDate_, semesters_ Semester[], current_|6: addSemester, containsDate, findSemester, isCurrent, durationDays, close|Semester|
-|Semester|7: number_, year_ AcademicYear*, startDate_, endDate_, examsStart_, examsEnd_, status_|7: containsDate, isExamPeriod, weeksCount, canEditGrades, close, isActive, daysUntilExams|AcademicYear|
+```cpp
+struct IdentityKey {
+    template<class T>
+    constexpr const T& operator()(const T& value) const noexcept;
+};
 
-## 6. Domain inventory — academic (10 classes, 76 fields, 70 behaviors)
+template<class RandomIt, class Compare = std::less<>>
+void shellSort(RandomIt first, RandomIt last, Compare comp = {});
+template<class T, std::size_t N, class Compare = std::less<>>
+void shellSort(T (&items)[N], Compare comp = {});
+template<class T, class Allocator, class Compare = std::less<>>
+void shellSort(std::vector<T, Allocator>& items, Compare comp = {});
 
-|Class|Fields|Behaviors|Associations|
-|---|---|---|---|
-|Discipline|7: id_, name_, code_, department_ Department*, credits_, description_, prerequisites_ Discipline[]|7: addPrerequisite, hasPrerequisite, canStudy, matchesName, assignDepartment, totalPrerequisites, summary|Department, Student|
-|Course|8: id_, discipline_ Discipline*, teacher_ Teacher*, semester_ Semester*, group_ StudentGroup*, plannedHours_, classroom_ Classroom*, status_|8: assignTeacher, assignClassroom, addLesson, completionPercent, isFinished, studentsCount, changeStatus, matchesGroup|Discipline, Teacher, Semester, StudentGroup, Classroom, Lesson|
-|Lesson|9: id_, course_ Course*, date_, startTime_, endTime_, type_, classroom_ Classroom*, topic_, conducted_|8: durationMinutes, overlaps, moveTo, assignClassroom, markConducted, isLecture, isOn, summary|Course, Classroom, Lesson|
-|Classroom|7: id_, building_, roomNumber_, capacity_, type_, hasProjector_, hasComputers_|6: fits, supports, isAvailable, utilizationPercent, matchesType, rename|StudentGroup, Lesson|
-|Schedule|5: id_, group_ StudentGroup*, semester_ Semester*, lessons_ Lesson[], published_|8: addLesson, removeLesson, lessonsOn, lessonsForWeekday, validateNoConflicts, publish, findFreeSlot, totalWeeklyHours|StudentGroup, Semester, Lesson|
-|ScheduleChange|9: id_, lesson_ Lesson*, oldDate_, newDate_, oldClassroom_ Classroom*, newClassroom_ Classroom*, reason_, approvedBy_ Teacher*, createdAt_|6: approve, apply, cancel, isApplied, affectsGroup, summary|Lesson, Classroom, Teacher, StudentGroup|
-|TeachingLoad|5: teacher_ Teacher*, semester_ Semester*, plannedHours_, conductedHours_, courses_ Course[]|6: addCourse, registerConductedHours, remainingHours, overloadHours, completionPercent, isOverloaded|Teacher, Semester, Course|
-|CourseMaterial|8: id_, course_ Course*, title_, type_, url_, uploadedAt_, sizeKb_, mandatory_|6: isLink, isMandatory, matchesType, rename, olderThan, summary|Course|
-|Assignment|9: id_, course_ Course*, title_, description_, issuedAt_, deadline_, maxScore_, type_, submissions_ Submission[]|8: addSubmission, submissionFor, isOverdue, gradedCount, averageScore, completionPercent, extendDeadline, hasSubmission|Course, Submission, Student|
-|Submission|9: id_, assignment_ Assignment*, student_ Student*, submittedAt_, content_, score_, status_, feedback_, checkedBy_ Teacher*|7: submit, grade, isLate, needsRevision, returnForRevision, isGraded, summary|Assignment, Student, Teacher|
+template<class RandomIt, class Key = IdentityKey>
+void lsdRadixSort(RandomIt first, RandomIt last, Key key = {});
+template<class T, std::size_t N, class Key = IdentityKey>
+void lsdRadixSort(T (&items)[N], Key key = {});
+template<class T, class Allocator, class Key = IdentityKey>
+void lsdRadixSort(std::vector<T, Allocator>& items, Key key = {});
+```
 
-## 7. Domain inventory — assessment (8 classes, 52 fields, 52 behaviors)
+Container overloads only forward to `std::begin(items)`/`std::end(items)`. Both range algorithms require random-access iterators and return immediately for distance `< 2`.
 
-|Class|Fields|Behaviors|Associations|
-|---|---|---|---|
-|Grade|9: id_, student_ Student*, discipline_ Discipline*, teacher_ Teacher*, value_, date_, controlForm_, semester_ Semester*, comment_|7: isPass, isExcellent, isFail, updateValue, matchesSemester, weight, summary|Student, Discipline, Teacher, Semester|
-|Exam|9: id_, discipline_ Discipline*, group_ StudentGroup*, teacher_ Teacher*, date_, classroom_ Classroom*, maxScore_, tickets_ ExamTicket[], status_|8: addTicket, removeTicket, isScheduledOn, canStart, registerStudent, registeredCount, complete, summary|Discipline, StudentGroup, Teacher, Classroom, ExamTicket, Student|
-|ExamTicket|6: number_, exam_ Exam*, question1_, question2_, question3_, difficulty_|5: questionCount, isHard, matchesNumber, changeDifficulty, summary|Exam|
-|ExamResult|7: exam_ Exam*, student_ Student*, score_, grade_, answers_, checkedAt_, retakeAllowed_|6: isPassed, isExcellent, toFiveScale, needsRetake, allowRetake, summary|Exam, Student|
-|Attendance|7: id_, lesson_ Lesson*, student_ Student*, status_, minutesLate_, reason_, markedBy_ Teacher*|6: isPresent, isAbsent, isExcused, markExcused, latePenalty, summary|Lesson, Student, Teacher|
-|AttendanceJournal|3: group_ StudentGroup*, course_ Course*, entries_ Attendance[]|6: mark, attendanceRate, absentCount, unexcusedAbsences, chronicAbsentees, lessonRate|StudentGroup, Course, Attendance, Lesson, Student, Teacher|
-|GradeBook|3: student_ Student*, grades_ Grade[], results_ ExamResult[]|8: addGrade, addExamResult, average, averageForSemester, hasDebts, debtDisciplines, excellentCount, ratingScore|Student, Grade, ExamResult, Semester, Discipline|
-|Retake|8: id_, result_ ExamResult*, student_ Student*, scheduledDate_, teacher_ Teacher*, reason_, status_, newScore_|6: schedule, complete, isPending, canRetake, isSuccessful, cancel|ExamResult, Student, Teacher|
+- **Shell sort:** gaps `n/2, n/4, …, 1`. For each gap perform gapped insertion: move `first[i]` to a temporary, shift `first[j-gap]` while `j >= gap && comp(temp, first[j-gap])`, then move the temporary into the hole. This supports built-ins and custom types with only a comparator and move operations; no default constructor is required.
+- **LSD radix:** `Key` is invoked on `const value_type&`; `std::decay_t<std::invoke_result_t<Key&, const value_type&>>` must be an integral, non-`bool` type. Enforce it with `static_assert` and the Russian message `"lsdRadixSort: ключевая функция должна возвращать целочисленный тип (не bool)"`. The default `IdentityKey` sorts integral values directly; other value types are sorted by a caller-supplied integral key such as `[](const Book& b) { return b.year(); }`.
+- Precompute each key once before moving values. Convert it with `std::make_unsigned_t<KeyType>`; for signed keys XOR the sign bit (`U{1} << (std::numeric_limits<U>::digits - 1)`) so negative values precede non-negative values. Use stable base-256 counting passes from byte 0 through `sizeof(U)-1`: 256 counts, prefix starting positions, then source-order distribution of both values and keys.
+- Store buffered values as `std::vector<std::optional<value_type>>` and use **two** `std::vector<U>` key buffers, `keys` and `nextKeys`. Emplace each moved value at its destination in the optional buffer and write its key to the same destination in `nextKeys`; never distribute keys in place. After moving all values back and resetting their optionals, swap `keys` with `nextKeys` before the next byte pass. This avoids requiring a default-constructible `value_type` and preserves every precomputed key across passes. Equal keys retain their original order.
 
-## 8. Domain inventory — finance (6 classes, 44 fields, 40 behaviors)
+## 5. Custom value type
 
-|Class|Fields|Behaviors|Associations|
-|---|---|---|---|
-|TuitionContract|9: id_, student_ Student*, specialty_ Specialty*, signedAt_, startDate_, endDate_, annualAmount_, discountPercent_, status_|8: yearlyTotal, semesterAmount, isActive, applyDiscount, terminate, daysUntilExpiry, remainingAmount, validateDates|Student, Specialty|
-|TuitionPayment|8: id_, contract_ TuitionContract*, amount_, paidAt_, method_, receiptNumber_, confirmedBy_ Teacher*, status_|7: confirm, cancel, isConfirmed, isLate, matchesPeriod, receipt, summary|TuitionContract, Teacher|
-|Scholarship|8: id_, name_, type_, amount_, minAverage_, maxAbsences_, budgetLimit_, active_|6: isEligible, amountFor, isSocial, isAcademic, requireAverage, deactivate|Student, GradeBook, AttendanceJournal|
-|ScholarshipAward|8: id_, scholarship_ Scholarship*, student_ Student*, semester_ Semester*, amount_, awardedAt_, status_, orderNumber_|6: approve, pay, cancel, isPaid, matchesSemester, summary|Scholarship, Student, Semester|
-|StudentFine|8: id_, student_ Student*, reason_, amount_, issuedAt_, dueDate_, paidAmount_, status_|6: addPayment, remaining, isOverdue, isPaid, waive, summary|Student|
-|FinanceAccount|3: student_ Student*, balance_, transactions_ TuitionPayment[]|7: charge, registerPayment, canPay, debt, historyBetween, hasDebt, applyScholarship|Student, TuitionPayment, ScholarshipAward|
+`include/sortgraph/Book.h` declares `class Book` with this exact public API:
 
-## 9. Domain inventory — documents (8 classes, 69 fields, 52 behaviors)
+```cpp
+Book(std::string title, std::string author, int year);
+const std::string& title() const noexcept;
+const std::string& author() const noexcept;
+int year() const noexcept;
+bool operator==(const Book& other) const;
+bool operator<(const Book& other) const;
+```
 
-|Class|Fields|Behaviors|Associations|
-|---|---|---|---|
-|StudentCard|7: number_, student_ Student*, issuedAt_, expiresAt_, status_, pinHash_, accessLevel_|7: activate, block, renew, isValid, verifyPin, canEnter, daysUntilExpiry|Student|
-|EnrollmentOrder|8: id_, student_ Student*, group_ StudentGroup*, orderDate_, orderNumber_, basis_, signedBy_ Teacher*, status_|6: sign, execute, cancel, isExecuted, isBudget, summary|Student, StudentGroup, Teacher|
-|AcademicLeave|8: id_, student_ Student*, startDate_, endDate_, reason_, orderNumber_, status_, approvedBy_ Teacher*|6: approve, extend, close, isActive, durationDays, overlaps|Student, Teacher, AcademicLeave|
-|Certificate|9: id_, student_ Student*, type_, issuedAt_, issuedBy_ Teacher*, purpose_, serialNumber_, validUntil_, text_|6: isValid, generateText, isForMilitary, daysUntilExpiry, revoke, summary|Student, Teacher|
-|Diploma|10: id_, student_ Student*, specialty_ Specialty*, number_, series_, issueDate_, finalAverage_, honors_, thesisTopic_, thesisScore_|7: isHonors, qualification, isIssued, register, summary, validateNumber, matchesSpecialty|Student, Specialty|
-|Thesis|9: id_, student_ Student*, supervisor_ Teacher*, topic_, submittedAt_, defenseDate_, plagiarismPercent_, score_, status_|7: submit, checkPlagiarism, assignReviewer, isAllowedToDefend, grade, isPassed, daysToDefense|Student, Teacher|
-|PracticeDiary|9: id_, student_ Student*, supervisor_ Teacher*, organization_, startDate_, endDate_, hours_, tasks_ std::vector<std::string>, finalScore_|7: addTask, totalHours, isComplete, rate, durationDays, summary, validateDates|Student, Teacher|
-|TransferApplication|9: id_, student_ Student*, fromGroup_ StudentGroup*, toGroup_ StudentGroup*, reason_, createdAt_, status_, decidedBy_ Teacher*, decisionDate_|6: approve, reject, isPending, isValid, apply, summary|Student, StudentGroup, Teacher|
+Private fields are `title_`, `author_`, `year_`; string constructor parameters are moved. `operator<` orders by `(year_, title_, author_)` using `std::tie`; equality compares all three fields. The free `std::ostream& operator<<(std::ostream&, const Book&)` prints exactly `title (author, year)` with no newline. No default constructor or validation is needed.
 
-## 10. Domain inventory — services (10 classes, 71 fields, 73 behaviors)
+## 6. Graph contract
 
-|Class|Fields|Behaviors|Associations|
-|---|---|---|---|
-|LibraryCard|6: id_, student_ Student*, issuedAt_, expiresAt_, status_, loans_ BookLoan[]|7: addLoan, returnLoan, hasOverdue, activeLoans, isValid, renew, debtFine|Student, BookLoan|
-|Book|8: id_, title_, author_, isbn_, year_, copiesTotal_, copiesAvailable_, category_|7: isAvailable, borrow, returnCopy, matchesAuthor, matchesTitle, isNew, reserve|—|
-|BookLoan|8: id_, book_ Book*, student_ Student*, borrowedAt_, dueDate_, returnedAt_, finePerDay_, status_|6: isOverdue, overdueDays, calculateFine, returnBook, extend, isActive|Book, Student|
-|Dormitory|7: id_, address_, totalRooms_, warden_ Teacher*, pricePerMonth_, phone_, rooms_ DormRoom[]|7: addRoom, findFreeRoom, occupancyRate, freeBeds, assignStudent, evictStudent, monthlyRevenue|Teacher, DormRoom, Student|
-|DormRoom|7: number_, dormitory_ Dormitory*, capacity_, floor_, gender_, residents_ Student[], status_|7: addResident, removeResident, hasFreeBed, isFull, freeBeds, containsStudent, monthlyPrice|Dormitory, Student|
-|Notification|9: id_, recipient_ Student*, title_, text_, createdAt_, channel_, status_, readAt_, priority_|7: markRead, send, isRead, isUrgent, daysOld, matchesChannel, summary|Student|
-|NotificationService|3: notifications_ Notification[], sentCount_, failedCount_|7: notifyStudent, notifyGroup, markAllRead, unreadFor, pendingCount, purgeOlderThan, deliveryRate|Notification, Student, StudentGroup|
-|Event|11: id_, title_, description_, startAt_, endAt_, organizer_ Teacher*, location_ Classroom*, maxParticipants_, participants_ Student[], attended_ Student[], status_|9: register, unregister, markAttended, isFull, isUpcoming, durationMinutes, attendancePercent, conflictsWith, cancel|Teacher, Classroom, Student, Event|
-|ProgressReport|9: id_, student_ Student*, semester_ Semester*, generatedAt_, averageScore_, debtsCount_, attendancePercent_, ratingPlace_, recommendations_|6: buildFrom, isSuccessful, hasDebts, summaryText, needsImprovement, compareWith|Student, Semester, GradeBook, AttendanceJournal, ProgressReport|
-|StudentDirectory|3: students_ Student[], groups_ StudentGroup[], teachers_ Teacher[]|10: addStudent, addGroup, addTeacher, findById, findByName, filterByGroup, filterByCourse, topStudents, studentsWithDebt, exportCsv|Student, StudentGroup, Teacher|
+`include/sortgraph/Graph.h` declares `template<class T> class UndirectedGraph`. Public aliases: `value_type = T`, `vertex_type = T`, `edge_type = std::pair<T, T>`, `size_type = std::size_t`.
 
-## 11. Exceptions (16 classes)
+Private storage:
 
-All headers are in `include/studentis/exceptions/`. `StudentInfoException` publicly inherits `std::runtime_error` and has `explicit StudentInfoException(const std::string&)`. Every other class publicly inherits `StudentInfoException` and uses `using StudentInfoException::StudentInfoException;`.
+```cpp
+std::list<T> vertices_;                 // strictly ascending
+std::list<edge_type> edges_;            // lexicographically ascending
+```
 
-|Exception|Thrown when|
-|---|---|
-|StudentInfoException|base class for one `catch` of all domain errors|
-|InvalidStudentDataException|empty required name/ID, malformed date, invalid status or contacts|
-|StudentNotFoundException|required student lookup fails in University/StudentGroup/StudentDirectory|
-|GroupNotFoundException|required group lookup fails or transfer target is missing|
-|GroupFullException|StudentGroup.addStudent exceeds maxSize_|
-|DisciplineNotFoundException|required discipline lookup fails in Department/Curriculum|
-|PrerequisiteNotMetException|Discipline.canStudy finds an unpassed prerequisite|
-|ScheduleConflictException|overlapping lessons for one group, teacher, or classroom|
-|ClassroomCapacityException|group/event exceeds room capacity or room lacks required equipment|
-|InvalidGradeException|score outside 0..100, submission score above maxScore_, or invalid five-scale grade|
-|ExamRegistrationException|duplicate/inactive/wrong-group/late exam registration|
-|AttendanceException|invalid attendance status, student, or lesson in AttendanceJournal.mark|
-|InsufficientFundsException|non-positive money operation, overdraft, or payment above remaining debt|
-|PaymentNotFoundException|required payment lookup/registration refers to an unknown payment|
-|DocumentExpiredException|expired/blocked card, certificate, or library card is used|
-|DormitoryFullException|DormRoom.addResident exceeds capacity or violates room gender|
+For an edge `(u,v)` store the canonical pair `(min(u,v), max(u,v))` using `operator<`. The graph is simple: comparator-equivalent vertices are unique, canonical edges are unique, and self-loops are rejected. Values are copied into edges, so default copy construction and copy assignment are deep and need no pointer/index repair; `std::list` supplies the destructor.
 
-## 12. Cross-class behavior contracts
+Value API:
 
-Implement these rules exactly; they are covered by tests.
+```cpp
+UndirectedGraph() = default;
+UndirectedGraph(const UndirectedGraph&) = default;
+UndirectedGraph& operator=(const UndirectedGraph&) = default;
+bool empty() const noexcept;
+void clear() noexcept;
+size_type vertexCount() const noexcept;
+size_type edgeCount() const noexcept;
+bool containsVertex(const T& vertex) const;
+bool containsEdge(const T& u, const T& v) const;
+size_type degree(const T& vertex) const;
+size_type edgeDegree(const T& u, const T& v) const;
+bool addVertex(const T& vertex);              // false: duplicate
+bool addEdge(const T& u, const T& v);         // false: duplicate
+bool removeVertex(const T& vertex);           // false: absent; cascades incident edges
+bool removeEdge(const T& u, const T& v);      // false: absent
+```
 
-- `Student.status_`: `active`, `academic_leave`, `expelled`, `graduated`. Only `active` students may register for exams/events or receive scholarships.
-- Grade scale: scores are 0..100. `isPass` is `>= 60`; `isExcellent` is `>= 85`; `isFail` is `< 60`; `toFiveScale` maps `<60 → 2`, `60..69 → 3`, `70..84 → 4`, `>=85 → 5`.
-- `Discipline.canStudy(const Student&)`: every prerequisite must have a passing `Grade` for that student. Return `false` when a prerequisite is missing/failing; use `PrerequisiteNotMetException` only in operations that require enrollment rather than a boolean query.
-- `StudentGroup.addStudent`: duplicate pointer is a no-op; if `activeCount() >= maxSize_`, throw `GroupFullException`; otherwise append and set the student's `group_`.
-- `Lesson.overlaps`: same date and `start < other.end && other.start < end`. `Schedule.addLesson` rejects overlap for the same group, course teacher, or classroom with `ScheduleConflictException`.
-- `Classroom.fits`: `group.activeCount() <= capacity_`; `supports` requires computers for `lab` and projector for `lecture` only when the course material marks it mandatory.
-- `TuitionContract.yearlyTotal = annualAmount_ * (1 - discountPercent_ / 100.0)`; `semesterAmount = yearlyTotal / 2`; validate `startDate_ <= endDate_` and `0 <= discountPercent_ <= 100`.
-- `FinanceAccount.balance_` is signed money: `charge(amount)` subtracts, confirmed `registerPayment` adds, `debt()` returns `max(0, -balance_)`. Reject non-positive amounts with `InsufficientFundsException`.
-- `StudentFine.remaining = max(0, amount_ - paidAmount_)`; `addPayment` rejects overpayment; `isOverdue` means unpaid and `dueDate_ < date`.
-- `BookLoan.overdueDays(date) = max(0, daysBetween(dueDate_, date))` for active loans; `calculateFine = overdueDays * finePerDay_`; `returnBook` sets `returnedAt_`, status `returned`, and increments `Book.copiesAvailable_`.
-- `DormRoom.addResident`: duplicate is a no-op; full room throws `DormitoryFullException`; a non-`mixed` room must match the student's gender.
-- Document validity (`StudentCard`, `Certificate`, `LibraryCard`) requires active status and `issuedAt_ <= date <= expiresAt_`; operations requiring validity throw `DocumentExpiredException` otherwise.
-- `Thesis.isAllowedToDefend`: submitted, defense date set, `plagiarismPercent_ <= 20`, and status is not `failed`.
-- `Scholarship.isEligible`: active student; academic type also requires `GradeBook.average() >= minAverage_`, no academic debts, and unexcused absences `<= maxAbsences_`; social type ignores average but still enforces the absence limit.
-- `AttendanceJournal.mark` accepts only `present`, `absent`, `excused`, `late`; rates are `present + late + excused` divided by all entries, as percentages 0..100.
-- `Event.register` returns `false` for duplicates, full events, inactive students, or cancelled events; otherwise appends and returns `true`.
-- `ProgressReport.buildFrom` fills average, debt count, attendance percentage, and recommendations (`"нет замечаний"` only when average >= 85, no debts, attendance >= 90).
+Use `std::lower_bound` for ordered insertion/lookup. `degree(v)` counts all edges with either endpoint equal to `v`. For an existing non-loop edge, `edgeDegree(u,v) = degree(u) + degree(v) - 2`. `containsEdge` and `removeEdge` are endpoint-order independent and return `false` for absent endpoints/edges.
 
-## 13. Tests and demo
+Error behavior is fixed:
 
-Use Catch2 `TEST_CASE`/`SECTION` in Russian, matching Lab 2. Every module test file must cover normal behavior, boundary values, and at least one thrown exception. Include these concrete cases:
+- `addEdge` first validates both endpoints and throws `std::out_of_range("UndirectedGraph: vertex not found")` if either is absent; therefore `addEdge(Z,Z)` with absent `Z` uses this vertex error.
+- After endpoint validation, `addEdge(u,u)` for comparator-equivalent endpoints throws `std::invalid_argument("UndirectedGraph: self-loops are not supported")`.
+- `degree` and every incident/adjacent iterator factory with an absent vertex throw the same vertex `std::out_of_range`.
+- `edgeDegree` throws the vertex exception for an absent endpoint, then `std::out_of_range("UndirectedGraph: edge not found")` when the edge is absent.
 
-1. **core**: group `maxSize_=1`: first `addStudent` succeeds, second throws `GroupFullException`; `Person("1970-01-01")` age checks; curriculum credits recalculation.
-2. **academic**: lessons `2026-09-01 10:00..11:30` and `11:00..12:00` conflict, `12:00..13:00` does not; prerequisite fails without a grade and passes with grade 80; assignment submission above `maxScore_` throws `InvalidGradeException`.
-3. **assessment**: score 85 is excellent, 72 maps to 4, 59 maps to 2; duplicate exam registration throws `ExamRegistrationException`; journal with present/late/absent/excused yields 75%.
-4. **finance**: contract `annualAmount_=100000`, `discountPercent_=10` gives `yearlyTotal()==90000` and `semesterAmount()==45000`; account charge 50000 then confirmed payment 20000 gives `debt()==30000`; overpayment throws `InsufficientFundsException`.
-5. **documents**: expired `StudentCard` is invalid and use throws `DocumentExpiredException`; thesis plagiarism 15 is defendable, 25 is not; transfer `apply()` moves the student to the target group.
-6. **services**: loan due `2026-01-10`, checked `2026-01-15`, `finePerDay_=10` gives fine 50; room capacity 2 has 50% occupancy after one resident and third resident throws `DormitoryFullException`; report grades 80/90 and 3 attended of 4 gives average 85 and attendance 75.
+`operator==` means equal vertex lists and equal edge lists. `operator<` is lexicographical over `std::tie(vertices_, edges_)`. Derive `!=`, `>`, `<=`, `>=` from those without extra ordering policy.
 
-`src/main.cpp` is a small interactive Russian menu (like Lab 2), demonstrating: enrollment and group transfer; curriculum and schedule conflict handling; grades/attendance/progress report; tuition contract/payment/scholarship; student card/thesis; library loan fine and dormitory assignment. Construct objects in `main`, keep them alive for the whole demo, and catch all domain errors with `catch (const studentis::StudentInfoException&)`.
+### Iterators
 
-## 14. README and acceptance checks
+Public nested/aliased types: `vertex_iterator`, `edge_iterator`, `incident_edge_iterator`, `adjacent_vertex_iterator`; matching `const_*` types; and `reverse_*`/`const_reverse_*` types implemented with `std::reverse_iterator`. Every iterator models at least a bidirectional iterator (`iterator_category`, `difference_type`, default/copy operations, dereference/arrow, pre/post increment and decrement, `==`/`!=`). Even non-const vertex and edge iterators return `const T&` / `const edge_type&`; const iterator types remain distinct read-only modifications. Private iterator implementation templates may share code; no public parallel container API is needed.
 
-Create `Lab_3/README.md` in Russian, following `Lab_2/README.md`: project purpose, structure, one table per module with `Класс | Поля | Методы | Ассоциации`, an exceptions section, and final statistics. Use actual implemented counts; the inventory above should yield 70 classes, 399 fields, 383 behaviors, 16 exceptions, and more than 30 associations. State the assignment minima explicitly and confirm each is met.
+Factories:
+
+```cpp
+vertex_iterator begin() noexcept;
+vertex_iterator end() noexcept;
+const_vertex_iterator begin() const noexcept;
+const_vertex_iterator end() const noexcept;
+const_vertex_iterator cbegin() const noexcept;
+const_vertex_iterator cend() const noexcept;
+reverse_vertex_iterator rbegin() noexcept;
+reverse_vertex_iterator rend() noexcept;
+const_reverse_vertex_iterator rbegin() const noexcept;
+const_reverse_vertex_iterator rend() const noexcept;
+const_reverse_vertex_iterator crbegin() const noexcept;
+const_reverse_vertex_iterator crend() const noexcept;
+
+edge_iterator edgesBegin() noexcept;
+edge_iterator edgesEnd() noexcept;
+const_edge_iterator edgesCbegin() const noexcept;
+const_edge_iterator edgesCend() const noexcept;
+reverse_edge_iterator edgesRbegin() noexcept;
+reverse_edge_iterator edgesRend() noexcept;
+const_reverse_edge_iterator edgesCrbegin() const noexcept;
+const_reverse_edge_iterator edgesCrend() const noexcept;
+```
+
+All 16 filtered factories take `const T& vertex` as their only parameter:
+
+```cpp
+incident_edge_iterator incidentEdgesBegin(const T& vertex);
+incident_edge_iterator incidentEdgesEnd(const T& vertex);
+const_incident_edge_iterator incidentEdgesCbegin(const T& vertex) const;
+const_incident_edge_iterator incidentEdgesCend(const T& vertex) const;
+reverse_incident_edge_iterator incidentEdgesRbegin(const T& vertex);
+reverse_incident_edge_iterator incidentEdgesRend(const T& vertex);
+const_reverse_incident_edge_iterator incidentEdgesCrbegin(const T& vertex) const;
+const_reverse_incident_edge_iterator incidentEdgesCrend(const T& vertex) const;
+
+adjacent_vertex_iterator adjacentVerticesBegin(const T& vertex);
+adjacent_vertex_iterator adjacentVerticesEnd(const T& vertex);
+const_adjacent_vertex_iterator adjacentVerticesCbegin(const T& vertex) const;
+const_adjacent_vertex_iterator adjacentVerticesCend(const T& vertex) const;
+reverse_adjacent_vertex_iterator adjacentVerticesRbegin(const T& vertex);
+reverse_adjacent_vertex_iterator adjacentVerticesRend(const T& vertex);
+const_reverse_adjacent_vertex_iterator adjacentVerticesCrbegin(const T& vertex) const;
+const_reverse_adjacent_vertex_iterator adjacentVerticesCrend(const T& vertex) const;
+```
+
+Each factory validates the vertex. End factories also take the vertex because filtered reverse/decrement iteration needs its identity. Incident and adjacent iterators wrap an edge-list cursor plus a pointer to the **internally stored** origin vertex, never to the caller's argument. Increment scans forward and decrement scans backward until an incident edge is found. Incident dereference returns that edge; adjacent dereference returns the endpoint unequal to the origin. Empty incidence yields `begin == end`. Incrementing `end`, decrementing `begin`, dereferencing `end`, mixing graphs/origins in comparisons, or erasing with `end`/a foreign iterator has the usual STL precondition/undefined behavior; add no runtime recovery for programmer misuse. Adding vertices/edges preserves existing list iterators except that filtered results can change; erasing a vertex invalidates iterators to it and its incident/adjacent filtered iterators, while other erasure invalidates only the erased element's iterators.
+
+Iterator-based removal overloads:
+
+```cpp
+vertex_iterator removeVertex(vertex_iterator position);
+edge_iterator removeEdge(edge_iterator position);
+```
+
+Vertex removal first erases every incident edge and then erases the vertex; edge removal erases one edge. Each returns the iterator immediately after the erased element in the same iteration family.
+
+Free `operator<<` uses only public const iterators and two `std::for_each` traversals, one for vertices and one for edges. Write `V:` and ` | E:` literally and prefix each iterated element with one space; this avoids trailing separators. Exact format without newline: `V: A B C | E: (A,B) (B,C)`; empty graph: `V: | E:`. Streamability of `T` is required only when this operator is instantiated.
+
+## 7. Tests and demo
+
+Use `Lab_3/StudentInfo/tests/test_core.cpp` only as the Catch2 style reference: Russian `TEST_CASE`/`SECTION`, tags `[sorting]` and `[graph]`, `REQUIRE`, `REQUIRE_FALSE`, `REQUIRE_THROWS_AS`, and `std::stringstream` for text. Every module file covers normal behavior, boundary values, and at least one thrown exception. At minimum encode:
+
+1. Shell-sorted raw array `{5,-1,3,3,0}` becomes `{-1,0,3,3,5}`.
+2. LSD raw array `{170,-45,75,-90,802,24,2,66,-45}` becomes `{-90,-45,-45,2,24,66,75,170,802}`.
+3. Radix books with years `2013,2009,2008,2013` become `2008,2009,2013,2013`, with the two 2013 titles in their original order; Shell's full `Book::operator<` instead breaks that tie by title.
+4. Adding string vertices `D,C,A,B` produces `A B C D`; edges `B-C,A-B,C-D` produce `(A,B) (B,C) (C,D)`, counts `4/3`, `degree(B)==2`, and `edgeDegree(A,B)==1`. B's incident edges are `(A,B),(B,C)` and adjacent vertices `A,C`; reverse forms return the exact reverse sequences.
+5. Starting from the path in case 4, removing C through a vertex iterator leaves vertices `A B D` with the single edge `(A,B)` and counts `3/1`; `(B,C)` and `(C,D)` cascade. Removing `(A,B)` through an edge iterator then leaves zero edges.
+6. Missing endpoint/self-loop/absent-degree/absent-edge-degree cases throw their mapped standard exceptions; duplicate additions and absent value removals return `false`.
+7. Stream the initial path graph as exactly `V: A B C D | E: (A,B) (B,C) (C,D)`.
+
+Also cover empty/single-element sorting inputs, the C-array and `std::vector` overloads, descending Shell sort, `std::vector<std::string>`, signed negatives, duplicates, byte boundaries `0`/`255`, all `Book` members and stream text, copy independence, self-assignment, all six graph comparisons, `clear`, every forward/backward/reverse/const iterator family, both iterator-removal overloads and their returned positions, and exact stream output. Instantiate the graph with both `int` and `std::string`.
+
+`src/main.cpp` is a small interactive Russian menu using the `showMenu()`/switch-loop pattern of `Lab_3/StudentInfo/src/main.cpp` and input recovery from Lab 1 (`std::cin.clear()` plus `ignore` on non-numeric input). After every failed read, break out of the loop immediately if `std::cin.eof()` is set; only clear/ignore and continue for non-EOF invalid input. Menu text:
+
+```text
+=== Лабораторная 4: сортировка и граф ===
+1. Shell sort: массив и vector<Book>
+2. LSD Radix sort: массив и vector<Book>
+3. Неориентированный граф
+0. Выход
+Выбор:
+```
+
+Each option builds local values, calls the actual public APIs, and prints results. Option 3 prints the path graph, counts, B's degree and A-B's edge degree, forward/reverse/const incident and adjacent sequences, copy equality, then edge/vertex removal results. Catch `const std::exception&` around menu dispatch, print `Ошибка: <what()>`, and continue; `0` exits normally. Do not catch-and-hide algorithm failures inside library functions.
+
+## 8. Acceptance
 
 Run from the repository root:
 
 ```bash
-cmake -S Lab_3/StudentInfo -B Lab_3/StudentInfo/build -DCMAKE_BUILD_TYPE=Release -DENABLE_COVERAGE=ON
-cmake --build Lab_3/StudentInfo/build
-ctest --test-dir Lab_3/StudentInfo/build --output-on-failure
-cmake --build Lab_3/StudentInfo/build --target coverage
-./Lab_3/StudentInfo/build/studentinfo_app
-doxygen Lab_3/StudentInfo/Doxyfile
+cmake -S Lab_4/SortingGraph -B Lab_4/SortingGraph/build \
+  -DCMAKE_BUILD_TYPE=Release -DENABLE_COVERAGE=ON
+cmake --build Lab_4/SortingGraph/build -j2
+ctest --test-dir Lab_4/SortingGraph/build --output-on-failure
+./Lab_4/SortingGraph/build/sortgraph_tests "[sorting]"
+./Lab_4/SortingGraph/build/sortgraph_tests "[graph]"
+cmake --build Lab_4/SortingGraph/build --target coverage
+lcov --summary Lab_4/SortingGraph/build/coverage_library.info
+printf '1\n2\n3\n0\n' | ./Lab_4/SortingGraph/build/sortgraph_app
+printf 'x\n0\n' | ./Lab_4/SortingGraph/build/sortgraph_app
+doxygen Lab_4/SortingGraph/Doxyfile
+git status --short
 ```
 
 Definition of done:
 
-- all targets build and `studentinfo_tests` passes;
-- library line coverage is at least 90%;
-- demo runs without uncaught exceptions;
-- Doxygen generates `Lab_3/StudentInfo/doc/html/index.html` without errors;
-- README contains all 70 classes and all 16 exceptions with truthful counts;
-- `git status --short` shows only intended Lab 3 additions; no Lab 1/Lab 2 files are modified.
+- all targets build and `sortgraph_tests` passes; the `[sorting]` and `[graph]` runs contain the exact-value assertions above;
+- `lcov --summary` reports `lines` strictly greater than `90.0%`, with the HTML report at `Lab_4/SortingGraph/build/coverage_report/index.html`; never raise coverage by excluding library sources;
+- the piped menu run prints both sorted integer sequences, sorted book output, the path graph text `V: A B C D | E: (A,B) (B,C) (C,D)`, B degree 2, and exits with status 0 and no `Ошибка:` line; the `x` input prints the invalid-input message once and exits normally on `0`;
+- Doxygen generates `Lab_4/SortingGraph/doc/html/index.html` without warnings or errors;
+- `git status --short` shows only intended changes: `AGENTS.md`, the supplied `Lab_4/lab4 (1).md`, and new `Lab_4/SortingGraph/` paths. The pre-existing untracked `.omp/` directory may remain but must not be committed, and no Lab 1/2/3 file may be modified. Do not push without an explicit request.
